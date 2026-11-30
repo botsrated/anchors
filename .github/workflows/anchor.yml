@@ -8,7 +8,9 @@ on:
     - cron: "13 */3 * * *"   # 01:13, 04:13, 07:13, 10:13, 13:13, 16:13, 19:13, 22:13 UTC
     # Daily catch-up after a day typically turns final (~11:23 / 12:23 UTC).
     - cron: "30 12 * * *"    # 12:30 UTC (6:30 AM CT in winter)
-    - cron: "7 13,15 * * *"  # 13:07, 15:07 UTC (7:07 AM, 9:07 AM CT) off-peak post-finalize catch-up
+    - cron: "7 13,15,17 * * *"  # 13:07, 15:07, 17:07 UTC (7:07, 9:07, 11:07 AM CT) off-peak post-finalize catch-up
+    # Nov 30 2026: no scheduled run after 14:35 UTC although the workflow stayed enabled and by-hand runs worked.
+    # GitHub restarts a stopped schedule when the cron lines change, so this edit (one more catch-up slot) re-registers it.
   workflow_dispatch: {}
 permissions:
   contents: write
