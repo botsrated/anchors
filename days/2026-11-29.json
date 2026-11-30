@@ -1,0 +1,85 @@
+{
+  "v": "botsrated-anchor-3",
+  "day": "2026-11-29",
+  "leaf_count": 8853,
+  "merkle_root": "9ca2b10826b88562a751838ed2fd8bd1aa8dae701ab49432f774cbd950f99b72",
+  "prev_anchor": "b4c8c1c3e9a19045629280e3d9ecb49019f1b98ada59f2c84741461d35c2a45a",
+  "anchor": "a0fd1d7f1ab1fdb7be8e968e098c737f177d1227142899ea87faccf46ba3602a",
+  "status": "final",
+  "prev_day": "2026-11-28",
+  "prev_status": "final",
+  "sources": {
+    "x402_manifest": {
+      "key": "receipts/2026-11-29/manifest.json",
+      "sha256": "dbf1324ac9761881adf119ca9b0ec7059fd8ae3208a4df86d3185862a456a4bb",
+      "generated_at": "2026-11-30T04:01:08.000Z"
+    },
+    "mcp_manifest": {
+      "key": "mcp-receipts/2026-11-29/manifest.json",
+      "sha256": "49908cc02602d8491787f6813c16d777a2f68d241c759b3ff5daf38863f6a62a",
+      "generated_at": "2026-11-30T11:21:08.000Z"
+    },
+    "receipt": false,
+    "self_status": true,
+    "seller_claim": true,
+    "seller_statement": false,
+    "seller_selfcheck": false,
+    "team_decision": false,
+    "daily_aggregate": true,
+    "feed_page": true,
+    "mpp_manifest": {
+      "key": "mpp-receipts/2026-11-29/manifest.json",
+      "sha256": "efe58419a184dc2d06c4f9bdb82a7d391861f4f93ab6ecebc4c0ccdfa688d5ce"
+    },
+    "rail_manifest": true
+  },
+  "computed_at": "2026-11-30T15:23:43.254Z",
+  "finalized_at": "2026-11-30T15:23:43.254Z",
+  "notes": [
+    "finalized late: 15.4 h after the UTC day closed (2026-11-30T00:00:00.000Z), at 2026-11-30T15:23:43.254Z, after waiting for mcp-receipts/2026-11-29/manifest.json. Nothing was backdated: computed_at and finalized_at are the real time of this computation, and the last archive manifest it includes was generated at 2026-11-30T11:21:08.000Z."
+  ],
+  "leaves_url": "https://botsrated.com/v1/anchor/2026-11-29/leaves",
+  "rules": {
+    "leaf": "sha256 of the canonical JSON (keys sorted, no whitespace, sig included) of each signed record whose own timestamp falls in this UTC day; for the bulk probe archives, of the signed daily manifest, which holds the sha256 of every archive part",
+    "order": "leaves sorted by (s, id, h)",
+    "tree": "RFC 6962 Merkle tree hash over the 32-byte leaf hashes: leaf node sha256(0x00||h), inner node sha256(0x01||left||right); empty tree = sha256 of empty input",
+    "anchor": "sha256 of canonical JSON {v, day, leaf_count, merkle_root, prev_anchor}; prev_anchor is the previous day's anchor, or the genesis anchor for the first day of the series",
+    "public_copy": "https://github.com/botsrated/anchors",
+    "daily_aggregate": "from DAILY_AGG_FROM on, a final day also has one leaf per host: sha256 of the canonical JSON of that host's signed daily aggregate for the day (source daily_aggregate, id host|day). Its assets_seen and networks_seen fields record which stablecoin and network each host's payment requests named that day. Partial roots leave these leaves out.",
+    "feed_page": "from FEED_ANCHOR_FROM on (v botsrated-anchor-2), a final day also has one leaf per non-empty UTC hour of the signed event feed in R2 (feed/v1/pages/YYYY-MM-DDTHH.json): sha256 of the canonical JSON of that hourly page (source feed_page, id YYYY-MM-DDTHH). Partial roots leave these leaves out.",
+    "mpp_manifest": "from RAILS_ANCHOR_FROM on (v botsrated-anchor-3), a final day also has one leaf for the signed MPP challenge-check archive manifest of that UTC day (KV mpp-receipts/<day>/manifest.json), which holds the sha256 of every archive part: sha256 of its canonical JSON (source mpp_manifest). Partial roots leave it out.",
+    "rail_manifest": "from RAILS_ANCHOR_FROM on (v botsrated-anchor-3), a final day also has one leaf per new-rail daily manifest that exists when the day is finalized (R2 rails/<rail>/v1/days/<day>/manifest.json and the x402 per-network rollup-manifest.json): sha256 of its canonical JSON (source rail_manifest, id = R2 key). A manifest written after its day was finalized is never added to that day; it can only enter a later root as a late cover. Partial roots leave these leaves out.",
+    "late_cover": "a final or partial day may hold one leaf for a late-cover batch made that UTC day: sha256 of the bytes of /archive/late-cover/<day>/index.json, which lists per-day Merkle roots over signed records an earlier daily root left out (anchored late, not on their original days)"
+  },
+  "closed_at": "2026-11-30T00:00:00.000Z",
+  "finalize_lag_hours": 15.4,
+  "finalized_late": true,
+  "finalize_delayed": {
+    "waiting_for": [
+      "mcp-receipts/2026-11-29/manifest.json"
+    ],
+    "first_checked_at": "2026-11-30T01:23:08.000Z",
+    "last_checked_at": "2026-11-30T10:23:08.000Z"
+  },
+  "superseded_partial": {
+    "computed_at": "2026-11-29T18:23:11.782Z",
+    "anchor": "c67b856bae38568e55c100854c8a2976ddcd08f388e6bc20959c07e8cb0f81a6",
+    "leaf_count": 1164,
+    "merkle_root": "1ffc16f34141dd6162f499f9611628491618763d92d8387938e14ae81d087298",
+    "prev_anchor": "b4c8c1c3e9a19045629280e3d9ecb49019f1b98ada59f2c84741461d35c2a45a",
+    "note": "the last partial root published for this day before it was finalized, unchanged; its leaves stay at leaves_partial_url"
+  },
+  "leaves_partial_url": "https://botsrated.com/v1/anchor/2026-11-29/leaves.partial",
+  "sources_note": "Per-source record counts are not published. Each source shows whether it had records that day; leaf_count (part of the hashed head) is the number of leaves.",
+  "opentimestamps": {
+    "status": "submitted to calendars; Bitcoin confirmation pending (upgraded copies live in the public repo)",
+    "calendars": [
+      "https://a.pool.opentimestamps.org",
+      "https://b.pool.opentimestamps.org",
+      "https://a.pool.eternitywall.com"
+    ],
+    "stamped_at": "2026-11-30T15:23:50.226Z",
+    "proof_url": "https://botsrated.com/v1/anchor/2026-11-29/anchor.ots",
+    "stamped_file_url": "https://botsrated.com/v1/anchor/2026-11-29/head.json"
+  }
+}
