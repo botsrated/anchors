@@ -24,6 +24,13 @@ its Bitcoin timestamp. It does not show that the record's contents are correct.
 Source: `https://botsrated.com/v1/anchor` (index), `/v1/anchor/<day>`, `/v1/anchor/<day>/leaves`,
 `/v1/anchor/genesis`, `/v1/anchor/genesis/chunks/<n>`, `/v1/anchor/<day>/head.json`, `/v1/anchor/<day>/anchor.ots`.
 
+## Keys (`keys/`)
+
+`keys/<key_id>.json` holds the public half of a BotsRated signing key, published here with a commit date so
+the date a key first existed can be checked independently of botsrated.com. The key document at
+`https://botsrated.com/.well-known/botsrated-key` remains the main place to look up keys. Each file says
+whether the key is in use yet.
+
 ## Rules (`botsrated-anchor-1`)
 
 - Leaf: sha256 of the record's canonical JSON (keys sorted, no whitespace, `sig` included). Bulk probe
