@@ -52,9 +52,7 @@ To check a record you hold: hash its canonical JSON and look for the hash in tha
 
 ## Daily Releases
 
-When a UTC day is first finalized and copied here, the same `anchor` workflow publishes a locked
-GitHub Release tagged `anchor-YYYY-MM-DD`. The Release attaches that day's document, leaves,
-`head.json`, and the OpenTimestamps proof as they stood at publish time. Those assets are also
+When a UTC day is first finalized and copied here, the same `anchor` workflow drafts a GitHub Release tagged `anchor-YYYY-MM-DD`, attaches that day's document, leaves, `head.json`, and the OpenTimestamps proof as they stood at publish time, then publishes the Release so the tag and assets lock. Asset names on the Release are `{day}.day.json`, `{day}.leaves.json`, `{day}.head.json`, and `{day}.head.json.ots`. Those assets are also
 attested with `actions/attest-build-provenance` (Sigstore Public Good Instance).
 
 A Release is created only once for each day. Later OpenTimestamps upgrades (when Bitcoin confirms)

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Publish a locked GitHub Release for each finalized UTC day that does not already have one.
 
-Attaches that day's document, leaves, head.json, and OpenTimestamps proof (if present).
-Does not attach log.csv, keys, or genesis chunks. Later OpenTimestamps upgrades stay in
-git only: once a Release is published under immutable Releases, its assets cannot change.
+Creates the Release as a draft, uploads uniquely named assets, then publishes it
+so immutable Releases can lock the tag and assets. Attaches that day's document,
+leaves, head.json, and OpenTimestamps proof (if present). Does not attach log.csv,
+keys, or genesis chunks. Later OpenTimestamps upgrades stay in git only.
 
-Copies new assets into .release-subjects/ so the workflow can attest them. Standard library
-plus the GitHub CLI (`gh`). Run by .github/workflows/anchor.yml with the built-in GITHUB_TOKEN.
+Copies new assets into .release-subjects/ so the workflow can attest them. Standard
+library plus the GitHub CLI (`gh`). Run by .github/workflows/anchor.yml with the
+built-in GITHUB_TOKEN.
 """
 from __future__ import annotations
 
@@ -28,20 +30,21 @@ def gh(*args: str, check: bool = True) -> subprocess.CompletedProcess:
     return subprocess.run(["gh", *args], check=check, text=True, capture_output=True)
 
 
-def existing_tags() -> set[str]:
-    tags: set[str] = set()
-    proc = gh("release", "list", "--repo", REPO, "--limit", "1000", "--json", "tagName", check=False)
-    if proc.returncode == 0 and proc.stdout.strip():
-        try:
-            for row in json.loads(proc.stdout):
-                tag = row.get("tagName")
-                if tag:
-                    tags.add(tag)
-            return tags
-        except json.JSONDecodeError:
-            pass
-    # Fallback: treat a unique view miss per tag later; empty set means "check one by one".
-    return tags
+def existing_releases() -> dict[str, dict]:
+    """tagName -> {isDraft, ...} for up to 1000 releases."""
+    proc = gh("release", "list", "--repo", REPO, "--limit", "1000", "--json", "tagName,isDraft", check=False)
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return {}
+    try:
+        rows = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return {}
+    out = {}
+    for row in rows:
+        tag = row.get("tagName")
+        if tag:
+            out[tag] = row
+    return out
 
 
 def day_status(path: Path) -> str | None:
@@ -69,8 +72,23 @@ def commit_for(path: Path) -> str:
     return head.stdout.strip()
 
 
-def notes(day: str, assets: list[Path]) -> str:
-    names = "\n".join(f"- `{a.relative_to(ROOT)}`" for a in assets)
+def asset_specs(day: str) -> list[tuple[Path, str]]:
+    """Local path plus the unique name the asset should have on the Release."""
+    specs: list[tuple[Path, str]] = []
+    mapping = [
+        (ROOT / "days" / f"{day}.json", f"{day}.day.json"),
+        (ROOT / "proofs" / f"{day}.head.json", f"{day}.head.json"),
+        (ROOT / "leaves" / f"{day}.json", f"{day}.leaves.json"),
+        (ROOT / "proofs" / f"{day}.head.json.ots", f"{day}.head.json.ots"),
+    ]
+    for path, name in mapping:
+        if path.is_file():
+            specs.append((path, name))
+    return specs
+
+
+def notes(day: str, specs: list[tuple[Path, str]]) -> str:
+    names = "\n".join(f"- `{name}` (from `{path.relative_to(ROOT)}`)" for path, name in specs)
     return (
         f"Finalized BotsRated anchor for UTC day {day}.\n\n"
         f"Attached files:\n{names}\n\n"
@@ -84,14 +102,24 @@ def notes(day: str, assets: list[Path]) -> str:
     )
 
 
-def publish_day(day: str, have: set[str] | None) -> Path | None:
+def delete_draft(tag: str) -> None:
+    proc = gh("release", "delete", tag, "--repo", REPO, "--yes", "--cleanup-tag", check=False)
+    if proc.returncode != 0:
+        # --cleanup-tag is not on older gh; retry without it.
+        proc = gh("release", "delete", tag, "--repo", REPO, "--yes", check=False)
+    if proc.returncode != 0:
+        print((proc.stderr or proc.stdout or "failed to delete draft"), file=sys.stderr)
+        raise SystemExit(f"could not delete leftover draft {tag}")
+    print(f"removed leftover draft {tag}")
+
+
+def publish_day(day: str, have: dict[str, dict]) -> Path | None:
     tag = f"anchor-{day}"
-    if have is not None and tag in have:
+    existing = have.get(tag)
+    if existing and not existing.get("isDraft"):
         return None
-    if have is None:
-        view = gh("release", "view", tag, "--repo", REPO, check=False)
-        if view.returncode == 0:
-            return None
+    if existing and existing.get("isDraft"):
+        delete_draft(tag)
 
     day_file = ROOT / "days" / f"{day}.json"
     head = ROOT / "proofs" / f"{day}.head.json"
@@ -103,37 +131,47 @@ def publish_day(day: str, have: set[str] | None) -> Path | None:
         print(f"skip {day}: status is {status!r}, need final")
         return None
 
-    assets = [day_file, head]
-    leaves = ROOT / "leaves" / f"{day}.json"
-    ots = ROOT / "proofs" / f"{day}.head.json.ots"
-    if leaves.is_file():
-        assets.append(leaves)
-    if ots.is_file():
-        assets.append(ots)
+    specs = asset_specs(day)
+    # Require the day document and head.json, already checked to exist.
+    if not any(name == f"{day}.day.json" for _, name in specs) or not any(name == f"{day}.head.json" for _, name in specs):
+        print(f"skip {day}: missing required assets", file=sys.stderr)
+        return None
 
     target = commit_for(day_file)
-    args = [
+    upload = [f"{path}#{name}" for path, name in specs]
+    create = gh(
         "release", "create", tag,
         "--repo", REPO,
+        "--draft",
         "--title", f"Anchor {day}",
-        "--notes", notes(day, assets),
+        "--notes", notes(day, specs),
         "--target", target,
-    ]
-    args.extend(str(a) for a in assets)
-    proc = gh(*args, check=False)
-    if proc.returncode != 0:
-        combined = (proc.stderr or "") + (proc.stdout or "")
-        if "already exists" in combined.lower():
-            print(f"{tag} already exists")
-            return None
-        print(combined, file=sys.stderr)
-        raise SystemExit(f"failed to create {tag}")
+        *upload,
+        check=False,
+    )
+    if create.returncode != 0:
+        print((create.stderr or "") + (create.stdout or ""), file=sys.stderr)
+        # If a draft was left behind, try to clean it up so the next run can retry.
+        view = gh("release", "view", tag, "--repo", REPO, "--json", "isDraft,tagName", check=False)
+        if view.returncode == 0:
+            try:
+                info = json.loads(view.stdout)
+            except json.JSONDecodeError:
+                info = {}
+            if info.get("isDraft"):
+                delete_draft(tag)
+        raise SystemExit(f"failed to create draft {tag}")
+
+    publish = gh("release", "edit", tag, "--repo", REPO, "--draft=false", check=False)
+    if publish.returncode != 0:
+        print((publish.stderr or "") + (publish.stdout or ""), file=sys.stderr)
+        raise SystemExit(f"failed to publish {tag}; draft may still exist")
 
     dest = STAGING / tag
     dest.mkdir(parents=True, exist_ok=True)
-    for asset in assets:
-        shutil.copy2(asset, dest / asset.name)
-    print(f"published {tag} at {target} with {len(assets)} assets")
+    for path, name in specs:
+        shutil.copy2(path, dest / name)
+    print(f"published {tag} at {target} with {len(specs)} assets")
     return dest
 
 
@@ -142,13 +180,7 @@ def main() -> int:
         shutil.rmtree(STAGING)
     STAGING.mkdir(parents=True, exist_ok=True)
 
-    have = existing_tags()
-    have_set: set[str] | None = have if have else None
-    # If the list came back empty, distinguish "no releases" from "list failed"
-    # by trying to list once more in text mode; empty is fine for a first run.
-    if have_set is None:
-        have_set = set()
-
+    have = existing_releases()
     days = sorted(
         p.stem
         for p in (ROOT / "days").glob("*.json")
@@ -156,11 +188,11 @@ def main() -> int:
     )
     published = 0
     for day in days:
-        if publish_day(day, have_set):
+        if publish_day(day, have):
             published += 1
+            have[f"anchor-{day}"] = {"tagName": f"anchor-{day}", "isDraft": False}
 
     if published == 0:
-        # Leave no empty staging tree so the attest step can skip.
         if STAGING.exists() and not any(STAGING.iterdir()):
             shutil.rmtree(STAGING)
         print("no new daily Releases")
