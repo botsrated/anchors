@@ -138,7 +138,17 @@ def publish_day(day: str, have: dict[str, dict]) -> Path | None:
         return None
 
     target = commit_for(day_file)
-    upload = [f"{path}#{name}" for path, name in specs]
+    # Copy to uniquely named files. `gh release create path#name` sets the *label*,
+    # not the asset name, so days/DATE.json and leaves/DATE.json would collide.
+    upload_dir = ROOT / ".release-upload" / tag
+    if upload_dir.exists():
+        shutil.rmtree(upload_dir)
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    upload_paths = []
+    for path, name in specs:
+        dest = upload_dir / name
+        shutil.copy2(path, dest)
+        upload_paths.append(str(dest))
     create = gh(
         "release", "create", tag,
         "--repo", REPO,
@@ -146,7 +156,7 @@ def publish_day(day: str, have: dict[str, dict]) -> Path | None:
         "--title", f"Anchor {day}",
         "--notes", notes(day, specs),
         "--target", target,
-        *upload,
+        *upload_paths,
         check=False,
     )
     if create.returncode != 0:
@@ -192,7 +202,24 @@ def main() -> int:
             published += 1
             have[f"anchor-{day}"] = {"tagName": f"anchor-{day}", "isDraft": False}
 
-    if published == 0:
+    # Stage already-published days too, so a run that publishes later days can
+    # still attest earlier ones (attestations are by digest; a locked Release
+    # cannot be changed).
+    for day in days:
+        tag = f"anchor-{day}"
+        dest = STAGING / tag
+        if dest.exists():
+            continue
+        existing = have.get(tag)
+        if not existing or existing.get("isDraft"):
+            continue
+        if day_status(ROOT / "days" / f"{day}.json") != "final":
+            continue
+        dest.mkdir(parents=True, exist_ok=True)
+        for path, name in asset_specs(day):
+            shutil.copy2(path, dest / name)
+
+    if published == 0 and not any(STAGING.glob("*/*") if STAGING.exists() else []):
         if STAGING.exists() and not any(STAGING.iterdir()):
             shutil.rmtree(STAGING)
         print("no new daily Releases")

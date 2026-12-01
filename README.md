@@ -67,6 +67,11 @@ gh attestation verify 2026-11-29.head.json --repo botsrated/anchors
 Releases for days finalized before this workflow existed are published the first time the
 updated workflow runs.
 
+The first two backfill Releases (`anchor-2026-11-12` and `anchor-2026-11-13`) are locked and
+do not include a separate day-document asset. Their `DATE.json` asset is the leaves file.
+The day document is in this repository at `days/DATE.json`. Later Releases attach all four
+files under unique names.
+
 GitHub Pages is not enabled on this repository.
 
 ## Workflow pins
