@@ -50,11 +50,32 @@ ots verify proofs/2026-11-12.head.json.ots      # Bitcoin timestamp (needs a Bit
 
 To check a record you hold: hash its canonical JSON and look for the hash in that day's leaves.
 
+## Daily Releases
+
+When a UTC day is first finalized and copied here, the same `anchor` workflow publishes a locked
+GitHub Release tagged `anchor-YYYY-MM-DD`. The Release attaches that day's document, leaves,
+`head.json`, and the OpenTimestamps proof as they stood at publish time. Those assets are also
+attested with `actions/attest-build-provenance` (Sigstore Public Good Instance).
+
+A Release is created only once for each day. Later OpenTimestamps upgrades (when Bitcoin confirms)
+and any other follow-up commits stay in this repository; they are not added to a Release that has
+already been published.
+
+```bash
+# after downloading a Release asset
+gh attestation verify 2026-11-29.head.json --repo botsrated/anchors
+```
+
+Releases for days finalized before this workflow existed are published the first time the
+updated workflow runs.
+
+GitHub Pages is not enabled on this repository.
+
 ## Workflow pins
 
 The `anchor` workflow can write to this repository, so what it runs is pinned:
 
-- `actions/checkout` and `actions/setup-python` are pinned to a commit, not a moving tag.
+- `actions/checkout`, `actions/setup-python`, and `actions/attest-build-provenance` are pinned to a commit, not a moving tag.
 - `opentimestamps-client` is pinned to an exact version (`0.8.0`). Its own dependencies are not hash-locked yet. To lock them, run `pip-compile --generate-hashes` on a machine with pip and switch the install step to `pip install --require-hashes -r requirements.txt`.
 - The commit step adds only `days/`, `leaves/`, `proofs/`, `genesis/` and `log.csv`. A change anywhere else is reported as a warning in the run and is not committed.
 - `scripts/sync.py` accepts a day name from the index only when it is exactly `YYYY-MM-DD`, before it is used in a URL or a file path.

@@ -1,2 +1,5 @@
 __pycache__/
 *.pyc
+
+# Staging dir used by the release/attest workflow step; never committed.
+.release-subjects/

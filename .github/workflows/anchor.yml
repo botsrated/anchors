@@ -14,6 +14,8 @@ on:
   workflow_dispatch: {}
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 concurrency:
   group: anchor
   cancel-in-progress: false
@@ -51,3 +53,13 @@ jobs:
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
           git commit -m "anchor: $(date -u +%Y-%m-%dT%H:%MZ)"
           git push
+      - name: Publish immutable daily Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/publish_daily_releases.py
+      - name: Attest new release assets
+        if: hashFiles('.release-subjects/**') != ''
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: '.release-subjects/**/*'
