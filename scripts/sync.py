@@ -6,7 +6,7 @@ head.json (the exact bytes the OpenTimestamps proof stamps; sha256(head.json) ==
 .ots proof; recompute the Merkle root and anchor; refuse to write anything that does not match.
 Standard library only. Run by .github/workflows/anchor.yml with the built-in GITHUB_TOKEN.
 """
-import hashlib, json, os, re, sys, urllib.request, datetime
+import hashlib, json, os, re, socket, sys, time, urllib.error, urllib.request, datetime
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from verify import canon, mth
 
@@ -20,10 +20,30 @@ def check_day(day):
     if not isinstance(day, str) or not DAY.match(day): raise SystemExit(f"index names a day that is not YYYY-MM-DD: {day!r}")
     return day
 
-def raw(url):
+RETRY_STATUS = (502, 503, 504)   # short-lived server answers worth one more try
+BACKOFF_S = (2, 5)                # waits before the 2nd and 3rd attempt: 3 attempts in all, at most 7 s of waiting
+
+def _is_timeout(e):
+    """True for a network timeout, raised directly or wrapped in a URLError."""
+    return isinstance(e, (TimeoutError, socket.timeout)) or isinstance(getattr(e, "reason", None), (TimeoutError, socket.timeout))
+
+def raw(url, opener=urllib.request.urlopen, sleep=time.sleep):
+    """GET url and return its bytes. A 502, 503 or 504 answer, or a network timeout, is tried again after a short
+    wait, up to 3 attempts in all. Every other error (any 4xx, any other failure) is raised at once, and so is the
+    last error when all attempts fail. Nothing is written unless a fetch succeeds and its content then verifies."""
     req = urllib.request.Request(url, headers={"user-agent": "botsrated-anchors-sync/1 (+https://github.com/botsrated/anchors)"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+    for attempt in range(len(BACKOFF_S) + 1):
+        try:
+            with opener(req, timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRY_STATUS or attempt == len(BACKOFF_S): raise
+            why = f"HTTP {e.code}"
+        except (urllib.error.URLError, TimeoutError, socket.timeout) as e:
+            if not _is_timeout(e) or attempt == len(BACKOFF_S): raise
+            why = "timeout"
+        print(f"retry {attempt + 1}/{len(BACKOFF_S)} in {BACKOFF_S[attempt]}s: {why} from {url}", file=sys.stderr)
+        sleep(BACKOFF_S[attempt])
 
 def combine_up(nodes):
     if not nodes: return H(b"")
