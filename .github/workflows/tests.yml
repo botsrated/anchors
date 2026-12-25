@@ -1,12 +1,13 @@
 name: tests
-# Runs the unit tests of the sync script. Standard library only, no network, no secrets. It never copies an anchor
-# and never commits: that is anchor.yml's job, which this file does not change.
+# Runs the unit tests of the sync script and the public text check on README.md and workflow comments.
+# Standard library only, no network, no secrets. It never copies an anchor and never commits: that is
+# anchor.yml's job, which this file does not change.
 on:
   pull_request:
-    paths: ["scripts/**", "tests/**", "verify.py", ".github/workflows/tests.yml"]
+    paths: ["scripts/**", "tests/**", "verify.py", "README.md", ".github/workflows/**"]
   push:
     branches: [main]
-    paths: ["scripts/**", "tests/**", "verify.py", ".github/workflows/tests.yml"]
+    paths: ["scripts/**", "tests/**", "verify.py", "README.md", ".github/workflows/**"]
 permissions:
   contents: read
 concurrency:
