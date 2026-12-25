@@ -232,6 +232,9 @@ class TestRailsKeyFile(unittest.TestCase):
         self.assertEqual(len(raw), 32)
         self.assertEqual(hashlib.sha256(raw).hexdigest(), EXPECTED_SHA256)
 
+    def test_used_for_has_no_l402(self):
+        self.assertNotIn("l402", self.key.get("used_for", "").lower())
+
 
 class TestFixtureIsAnchored(unittest.TestCase):
     def test_fixture_hash_is_a_leaf(self):
