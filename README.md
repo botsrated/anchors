@@ -75,13 +75,14 @@ grep -c <hash> leaves/2026-11-12.json
 ### 4. Signatures (Ed25519)
 
 `keys/<key_id>.json` holds a raw 32-byte Ed25519 public key (`public_key_b64`), its sha256, the date it was
-created and whether it is in use yet. The commit that added the file dates the key independently of
+created and its `status`. The commit that added the file dates the key independently of
 botsrated.com. The key document at `https://botsrated.com/.well-known/botsrated-key` remains the main place
 to look up keys.
 
-A signed record carries its signature in `sig`. The signed message is the canonical JSON of the record with
-the `sig` field removed (keys sorted, no whitespace), as stated in the key file's `signs` field. For example,
-with the `cryptography` package:
+A signed record carries its signature in `sig`, an object with `alg` (`ed25519`), `key_id` (the key that
+signed it), `signed` (a description of the signed message) and `sig_b64` (the base64 Ed25519 signature). The
+signed message is the canonical JSON of the record with the `sig` field removed (keys sorted, no whitespace),
+as stated in the key file's `signs` field. For example, with the `cryptography` package:
 
 ```python
 import base64, json
@@ -89,12 +90,18 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 key = json.load(open("keys/botsrated-rails-1.json"))
 rec = json.load(open("record.json"))
-sig = base64.b64decode(rec.pop("sig"))
+sig = rec.pop("sig")
+if sig["key_id"] != key["key_id"]:
+    raise ValueError("record is signed by %s, not %s" % (sig["key_id"], key["key_id"]))
 msg = json.dumps(rec, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
-Ed25519PublicKey.from_public_bytes(base64.b64decode(key["public_key_b64"])).verify(sig, msg)  # raises if invalid
+pub = Ed25519PublicKey.from_public_bytes(base64.b64decode(key["public_key_b64"]))
+pub.verify(base64.b64decode(sig["sig_b64"]), msg)  # raises InvalidSignature if invalid
+print("signature OK")
 ```
 
-Check the key file's `status` first: a key marked as not in use yet has signed nothing.
+Check the key file's `status` too: `botsrated-rails-1` is `active` from 2026-11-30T00:00:00Z, matching its
+`valid_from` in the key document. A record whose `sig` is null is not signed and is covered by the daily root
+only.
 
 ## Daily Releases
 
