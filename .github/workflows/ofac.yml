@@ -1,13 +1,11 @@
 name: ofac
 # Mirrors the digital currency addresses from the U.S. Treasury OFAC SDN list to branch "ofac-data"
-# (sdn-dca.json), for the BotsRated test-buy Worker, which cannot reach Treasury from Cloudflare.
-# It never touches main or the anchor data. Consumers fail closed when fetched_at is older than 48 h.
+# (sdn-dca.json). It never touches main or the anchor data.
 # Uses only the built-in GITHUB_TOKEN; no secrets.
 on:
   schedule:
-    # 10 off-peak slots/day across odd minutes so dropped GitHub cron runs cannot breach the 48 h TTL.
-    - cron: "11 */4 * * *"      # 00:11, 04:11, 08:11, 12:11, 16:11, 20:11 UTC
-    - cron: "41 1,7,13,19 * * *" # 01:41, 07:41, 13:41, 19:41 UTC
+    - cron: "11 */4 * * *"
+    - cron: "41 1,7,13,19 * * *"
   workflow_dispatch: {}
 permissions:
   contents: write

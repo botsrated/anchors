@@ -3,14 +3,9 @@ name: anchor
 # once Bitcoin confirms. Uses only the built-in GITHUB_TOKEN; no secrets.
 on:
   schedule:
-    # 14 Dec 2026: GitHub dropped most scheduled slots on 13 and 14 Dec (no scheduled run between ~06:00 and ~13:50 UTC although
-    # the day turned final at 06:23 UTC both times), so each day's file only landed when the staleness alarm's backstop
-    # dispatched the workflow after 13:30 UTC. This edit re-registers the schedule (changing cron lines is how GitHub
-    # restarts a stalled one) and puts the slots where they matter: after the usual finalize time, instead of twice
-    # at :50 and :13 every 3 hours. 15 slots a day, down from 20. Days turn final at :23 past an hour between 06 and 13 UTC.
-    - cron: "17 */3 * * *"        # 00:17, 03:17, ... 21:17 UTC: Bitcoin proof upgrades and general catch-up
-    - cron: "41 6,8,10,12 * * *"  # 06:41, 08:41, 10:41, 12:41 UTC: first slots after a day turns final (06:23 .. 12:23)
-    - cron: "7 13,15,17 * * *"    # 13:07, 15:07, 17:07 UTC (7:07, 9:07, 11:07 AM CT) off-peak post-finalize catch-up
+    - cron: "17 */3 * * *"
+    - cron: "41 6,8,10,12 * * *"
+    - cron: "7 13,15,17 * * *"
   workflow_dispatch: {}
 permissions:
   contents: write
